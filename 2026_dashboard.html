@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2026 Productivity Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+
+<style>
+:root{
+  --bg:#f6f4f1;
+  --card:#ffffff;
+  --accent:#d6ccc2;
+  --text:#2f2f2f;
+  --muted:#9c8f84;
+}
+
+body{
+  margin:0;
+  font-family:'Inter',sans-serif;
+  background:var(--bg);
+  color:var(--text);
+}
+
+header{
+  padding:20px;
+  font-family:'Playfair Display';
+  font-size:28px;
+  text-align:center;
+}
+
+.layout{
+  display:grid;
+  grid-template-columns:220px 1fr 300px;
+  height:100vh;
+}
+
+.nav{
+  padding:20px;
+  border-right:1px solid var(--accent);
+}
+
+.main{
+  padding:20px;
+  overflow:auto;
+}
+
+.card{
+  background:var(--card);
+  padding:15px;
+  border-radius:15px;
+  margin-bottom:15px;
+}
+
+.calendar{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:15px;
+}
+
+.month{
+  background:white;
+  padding:10px;
+  border-radius:15px;
+}
+
+.days{
+  display:grid;
+  grid-template-columns:repeat(7,1fr);
+  gap:4px;
+}
+
+.day{
+  padding:6px;
+  background:#faf9f7;
+  border-radius:10px;
+  cursor:pointer;
+  position:relative;
+}
+
+.ring{
+  position:absolute;
+  top:3px;
+  right:3px;
+}
+
+.right{
+  padding:20px;
+  border-left:1px solid var(--accent);
+}
+
+textarea{
+  width:100%;
+  border:none;
+  background:#faf9f7;
+  border-radius:10px;
+  padding:10px;
+}
+
+.popup{
+  position:fixed;
+  top:0;
+  left:0;
+  width:100%;
+  height:100%;
+  background:rgba(0,0,0,0.2);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+
+.popup-content{
+  background:white;
+  padding:20px;
+  border-radius:15px;
+  width:300px;
+}
+
+.todo-item{
+  display:flex;
+  gap:5px;
+  margin:5px 0;
+}
+
+.todo-item input{
+  flex:1;
+  border:none;
+  background:#faf9f7;
+  border-radius:10px;
+  padding:5px;
+}
+
+.completed{
+  text-decoration:line-through;
+  opacity:0.6;
+}
+
+button{
+  width:100%;
+  margin-top:8px;
+  padding:8px;
+  border:none;
+  border-radius:10px;
+  background:var(--accent);
+  cursor:pointer;
+}
+</style>
+</head>
+
+<body>
+
+<header>☁️ 2026 Dashboard</header>
+
+<div class="layout">
+
+<div class="nav">
+  <div>📅 Calendar</div>
+  <div>✅ Tasks</div>
+</div>
+
+<div class="main">
+  <div class="card" id="stats"></div>
+  <div class="calendar" id="calendar"></div>
+</div>
+
+<div class="right">
+  <div class="card">
+    <h3>Weekly Focus</h3>
+    <textarea placeholder="Your goals..."></textarea>
+  </div>
+</div>
+
+</div>
+
+<script>
+const months=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+let tasks=JSON.parse(localStorage.getItem('tasks2026')||'{}');
+
+function save(){
+  localStorage.setItem('tasks2026',JSON.stringify(tasks));
+  updateStats();
+}
+
+function calc(day){
+  if(!day||day.length===0) return 0;
+  return Math.round(day.filter(t=>t.done).length/day.length*100);
+}
+
+function updateStats(){
+  let total=0,done=0;
+  Object.values(tasks).forEach(arr=>{
+    arr.forEach(t=>{
+      total++;
+      if(t.done) done++;
+    });
+  });
+  document.getElementById('stats').innerText=`Tasks: ${total} | Done: ${done}`;
+}
+
+function ring(p){
+  const r=8;
+  const c=2*Math.PI*r;
+  const o=c-(p/100)*c;
+  return `<svg width="18" height="18"><circle cx="9" cy="9" r="${r}" stroke="#eee" stroke-width="2" fill="none"/><circle cx="9" cy="9" r="${r}" stroke="#b8a99a" stroke-width="2" fill="none" stroke-dasharray="${c}" stroke-dashoffset="${o}"/></svg>`;
+}
+
+function popup(key,label){
+  const pop=document.createElement('div');
+  pop.className='popup';
+
+  const box=document.createElement('div');
+  box.className='popup-content';
+
+  const title=document.createElement('h3');
+  title.innerText=label;
+
+  const list=document.createElement('div');
+
+  function render(){
+    list.innerHTML='';
+    (tasks[key]||[]).forEach(t=>{
+      const row=document.createElement('div');
+      row.className='todo-item';
+
+      const c=document.createElement('input');
+      c.type='checkbox';
+      c.checked=t.done;
+
+      const i=document.createElement('input');
+      i.value=t.text;
+
+      if(t.done) i.classList.add('completed');
+
+      c.onchange=()=>{t.done=c.checked;save();render()};
+      i.oninput=()=>{t.text=i.value;save()};
+
+      row.append(c,i);
+      list.appendChild(row);
+    });
+  }
+
+  render();
+
+  const add=document.createElement('button');
+  add.innerText='Add Task';
+  add.onclick=()=>{
+    if(!tasks[key]) tasks[key]=[];
+    tasks[key].push({text:'',done:false});
+    save();
+    render();
+  };
+
+  const close=document.createElement('button');
+  close.innerText='Close';
+  close.onclick=()=>pop.remove();
+
+  box.append(title,list,add,close);
+  pop.appendChild(box);
+  document.body.appendChild(pop);
+}
+
+function createCalendar(){
+  const cal=document.getElementById('calendar');
+
+  months.forEach((m,i)=>{
+    const month=document.createElement('div');
+    month.className='month';
+
+    const title=document.createElement('h4');
+    title.innerText=m;
+
+    const grid=document.createElement('div');
+    grid.className='days';
+
+    const first=new Date(2026,i,1).getDay();
+    const total=new Date(2026,i+1,0).getDate();
+
+    for(let x=0;x<first;x++){
+      grid.appendChild(document.createElement('div'));
+    }
+
+    for(let d=1;d<=total;d++){
+      const key=`${i}-${d}`;
+      const day=document.createElement('div');
+      day.className='day';
+
+      const num=document.createElement('div');
+      num.innerText=d;
+
+      const prog=calc(tasks[key]);
+      const r=document.createElement('div');
+      r.className='ring';
+      r.innerHTML=ring(prog);
+
+      day.appendChild(num);
+      day.appendChild(r);
+
+      day.onclick=()=>popup(key,m+" "+d);
+
+      grid.appendChild(day);
+    }
+
+    month.append(title,grid);
+    cal.appendChild(month);
+  });
+}
+
+createCalendar();
+updateStats();
+</script>
+
+</body>
+</html>
